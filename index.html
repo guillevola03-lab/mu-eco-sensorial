@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Muñeco Sensorial</title>
+  <style>
+    body {
+      background-color: black;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    video {
+      max-width: 100%;
+      max-height: 100%;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <video id="videoDerecha" src="derecha.mp4"></video>
+  <video id="videoIzquierda" src="izquierda.mp4"></video>
+  <video id="videoVomita" src="vomita.mp4"></video>
+
+  <script>
+    let videoDerecha = document.getElementById("videoDerecha");
+    let videoIzquierda = document.getElementById("videoIzquierda");
+    let videoVomita = document.getElementById("videoVomita");
+
+    let umbralInclinacion = 15; // grados para detectar izquierda o derecha
+    let umbralAgitacion = 25;   // cambio brusco de aceleración
+    let ultimaLectura = { x: 0, y: 0, z: 0 };
+    let tiempoUltimaAgitacion = 0;
+
+    function detenerTodosLosVideos() {
+      [videoDerecha, videoIzquierda, videoVomita].forEach(video => {
+        video.pause();
+        video.currentTime = 0;
+        video.style.display = "none";
+      });
+    }
+
+    function reproducirVideo(video) {
+      detenerTodosLosVideos();
+      video.style.display = "block";
+      video.play();
+    }
+
+    function iniciarSensores() {
+      window.addEventListener('deviceorientation', (event) => {
+        const gamma = event.gamma;
+
+        if (Math.abs(gamma) < umbralInclinacion) return;
+
+        if (gamma > umbralInclinacion) {
+          reproducirVideo(videoDerecha);
+        } else if (gamma < -umbralInclinacion) {
+          reproducirVideo(videoIzquierda);
+        }
+      });
+
+      window.addEventListener('devicemotion', (event) => {
+        const acc = event.accelerationIncludingGravity;
+
+        const cambioX = Math.abs(acc.x - ultimaLectura.x);
+        const cambioY = Math.abs(acc.y - ultimaLectura.y);
+        const cambioZ = Math.abs(acc.z - ultimaLectura.z);
+
+        const cambioTotal = cambioX + cambioY + cambioZ;
+
+        if (cambioTotal > umbralAgitacion) {
+          const ahora = Date.now();
+          if (ahora - tiempoUltimaAgitacion > 3000) {
+            reproducirVideo(videoVomita);
+            tiempoUltimaAgitacion = ahora;
+          }
+        }
+
+        ultimaLectura = { x: acc.x, y: acc.y, z: acc.z };
+      });
+    }
+
+    // Pedir permiso en iOS
+    function solicitarPermisosIOS() {
+      if (typeof DeviceMotionEvent !== 'undefined' &&
+          typeof DeviceMotionEvent.requestPermission === 'function') {
+
+        DeviceMotionEvent.requestPermission()
+          .then(permissionState => {
+            if (permissionState === 'granted') {
+              iniciarSensores();
+            } else {
+              alert("Permiso denegado. No se puede detectar movimiento.");
+            }
+          })
+          .catch(console.error);
+      } else {
+        // Android y otros
+        iniciarSensores();
+      }
+    }
+
+    // Esperar interacción del usuario
+    window.addEventListener('click', solicitarPermisosIOS);
+    window.addEventListener('touchstart', solicitarPermisosIOS);
+  </script>
+
+</body>
+</html>
